@@ -1,0 +1,57 @@
+{
+  "baseline": {
+    "tail_net_toa": -30.525083937362215,
+    "diverged": false,
+    "n_steps_completed": 7200,
+    "energy_verdict": {
+      "passed": false,
+      "value": 30.525083937362215,
+      "threshold": 1.5,
+      "detail": "mean|dEtot/dt|=30.5251 (\uc784\uacc4 1.5, tail_fraction=0.3333333333333333(n=50)) -> FAIL"
+    }
+  },
+  "diurnal_off": {
+    "tail_net_toa": -28.821337237001714,
+    "diverged": false,
+    "n_steps_completed": 7200,
+    "energy_verdict": {
+      "passed": false,
+      "value": 28.821337237001714,
+      "threshold": 1.5,
+      "detail": "mean|dEtot/dt|=28.8213 (\uc784\uacc4 1.5, tail_fraction=0.3333333333333333(n=50)) -> FAIL"
+    }
+  },
+  "seasonal_off": {
+    "tail_net_toa": -38.85894567928231,
+    "diverged": false,
+    "n_steps_completed": 7200,
+    "energy_verdict": {
+      "passed": false,
+      "value": 38.85894567928231,
+      "threshold": 1.5,
+      "detail": "mean|dEtot/dt|=38.8589 (\uc784\uacc4 1.5, tail_fraction=0.3333333333333333(n=50)) -> FAIL"
+    }
+  },
+  "land_off": {
+    "tail_net_toa": 21.922325615822793,
+    "diverged": false,
+    "n_steps_completed": 7200,
+    "energy_verdict": {
+      "passed": false,
+      "value": 25.83855585243178,
+      "threshold": 1.5,
+      "detail": "mean|dEtot/dt|=25.8386 (\uc784\uacc4 1.5, tail_fraction=0.3333333333333333(n=50)) -> FAIL"
+    }
+  },
+  "wind_off": {
+    "tail_net_toa": -28.357763013102186,
+    "diverged": false,
+    "n_steps_completed": 7200,
+    "energy_verdict": {
+      "passed": false,
+      "value": 28.357763013102186,
+      "threshold": 1.5,
+      "detail": "mean|dEtot/dt|=28.3578 (\uc784\uacc4 1.5, tail_fraction=0.3333333333333333(n=50)) -> FAIL"
+    }
+  }
+}

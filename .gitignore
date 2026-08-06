@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# pytest
+.pytest_cache/
+
+# Model run outputs / checkpoints
+*.ckpt
+*.pt
+*.pth
+checkpoints/
+runs/
+*.log
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

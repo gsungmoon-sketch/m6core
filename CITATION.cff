@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "m6core: a PyTorch spectral gray-radiation global climate model with audited constant provenance"
+type: software
+authors:
+  - name: "m6core authors"  # TODO: replace with confirmed author list before release
+version: 0.1.0
+date-released: 2026-08-06
+license: MIT  # DRAFT — pending administrator confirmation
+abstract: >
+  m6core is a T21/T42 spectral global climate model implemented in PyTorch
+  (GPU, FP64 physics): semi-implicit primitive-equation dynamical core,
+  gray 4-band longwave radiation, slab ocean with thermodynamic sea ice,
+  land surface with seasonal and diurnal cycles. Every physical constant is
+  tagged with a literature source (@const provenance system, REFERENCES.md).
+  The piControl reference state achieves top-of-atmosphere closure
+  |net TOA| = 0.41 W/m^2 with SW_CRE = -45.15 and LW_CRE = +26.70 W/m^2
+  over a 2-year canonical averaging window of an 870-day run.
