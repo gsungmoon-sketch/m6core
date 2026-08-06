@@ -3,10 +3,10 @@ message: "If you use this software, please cite it as below."
 title: "m6core: a PyTorch spectral gray-radiation global climate model with audited constant provenance"
 type: software
 authors:
-  - name: "m6core authors"  # TODO: replace with confirmed author list before release
+  - name: "GSUNGMOON"
 version: 0.1.0
 date-released: 2026-08-06
-license: MIT  # DRAFT — pending administrator confirmation
+license: MIT
 abstract: >
   m6core is a T21/T42 spectral global climate model implemented in PyTorch
   (GPU, FP64 physics): semi-implicit primitive-equation dynamical core,
