@@ -485,7 +485,11 @@ def ice_energy_field(Ts: torch.Tensor, h_ice: torch.Tensor, c_ml: torch.Tensor) 
 
 
 def effective_surface_fields(
-    surf: "_land.SurfaceParams", h_ice: torch.Tensor
+    surf: "_land.SurfaceParams",
+    h_ice: torch.Tensor,
+    *,
+    ice_albedo: float = None,
+    ocean_albedo: float = None,
 ) -> "_land.SurfaceParams":
     """빙-알베도 되먹임 루프의 실제 배선 지점 — 매 스텝 h_ice로부터 (J,I)
     알베도/증발효율을 다시 계산해 `surf`(정적 land_mask/heat_capacity는 그대로,
@@ -498,11 +502,22 @@ def effective_surface_fields(
     해양 셀은 `ice_frac(h_ice)`로 OCEAN_ALBEDO(clouds.coupling.SURFACE_ALBEDO_OCEAN,
     모듈째 임포트 — Stage1 교훈)에서 ICE_ALBEDO(CANDIDATE)로, evap_beta는 1.0에서
     BETA_ICE로 선형 블렌드된다 — h_ice가 0으로 돌아가면 두 필드 모두 정확히
-    해빙 이전 값으로 복귀(비트동일은 아니지만 함수적으로 연속)."""
+    해빙 이전 값으로 복귀(비트동일은 아니지만 함수적으로 연속).
+
+    Phase 0 교육노브 인자화(2026-08-06, climate-edu PLAN.md §2.1-2.2):
+    `ice_albedo`(None -> 모듈상수 ICE_ALBEDO 0.55)·`ocean_albedo`(None -> 종전
+    하드코딩 그대로 clouds.coupling.SURFACE_ALBEDO_OCEAN 0.06). **ocean_albedo
+    인자화가 곧 '덮어쓰기 함정' 해소**: 종전엔 호출부(cfg.ocean_albedo)가 뭘
+    넣었든 이 함수가 모듈상수 0.06으로 매 스텝 덮어썼다 — 이제 coupled_step이
+    cfg.ocean_albedo를 명시 전달한다. 기본값(None/0.06 동일 float)이면 종전과
+    byte-identical."""
     land_mask = surf.land_mask
     f = ice_frac(h_ice)
-    ocean_albedo = float(_coupling.SURFACE_ALBEDO_OCEAN)
-    alpha_ocean_eff = ocean_albedo + (float(ICE_ALBEDO) - ocean_albedo) * f
+    alpha_ice = float(ICE_ALBEDO) if ice_albedo is None else float(ice_albedo)
+    ocean_albedo = (
+        float(_coupling.SURFACE_ALBEDO_OCEAN) if ocean_albedo is None else float(ocean_albedo)
+    )
+    alpha_ocean_eff = ocean_albedo + (alpha_ice - ocean_albedo) * f
     beta_ocean_eff = 1.0 + (float(BETA_ICE) - 1.0) * f
 
     albedo = torch.where(land_mask, surf.albedo, alpha_ocean_eff)

@@ -213,11 +213,27 @@ def radiative_diagnostics_from_state(state: "_cs.Stage3State", cfg: "_cs.Stage3C
     olr_allsky = _lw_pass(cf, dry_shape, h2o_shape, bands4, B_layer, Ts_clamped, L)
     olr_clear = _lw_pass(cf_zero, dry_shape, h2o_shape, bands4, B_layer, Ts_clamped, L)
 
+    # Phase 0 교육노브 일관 배선(2026-08-06, coupled_step.step()의 소비 지점과 동일
+    # 규약 — 기본 cfg에서는 전부 종전과 byte-identical, cfg 주석 참조).
     effective_surf = (
-        _seaice.effective_surface_fields(state.surf, state.h_ice) if cfg.ice_enabled else state.surf
+        _seaice.effective_surface_fields(
+            state.surf, state.h_ice, ice_albedo=cfg.ice_albedo, ocean_albedo=cfg.ocean_albedo
+        )
+        if cfg.ice_enabled
+        else state.surf
     )
-    decl = _seasonal.declination(torch.tensor(state.t_seconds, dtype=cfg.dtype, device=cfg.dev))
-    sw_toa = _diurnal.insolation_toa(sp.lat, sp.lon, state.t_seconds, decl, _units.S0_TOA)
+    decl = _seasonal.declination(
+        torch.tensor(state.t_seconds, dtype=cfg.dtype, device=cfg.dev),
+        t_year_s=cfg.t_year_s,
+        obliquity_deg=cfg.obliquity_deg,
+    )
+    sw_toa = _diurnal.insolation_toa(
+        sp.lat, sp.lon, state.t_seconds, decl, cfg.s0_toa, t_day_s=cfg.t_day_s
+    )
+    if cfg.eccentricity != 0.0:
+        sw_toa = sw_toa * _seasonal.orbital_distance_factor(
+            state.t_seconds, cfg.eccentricity, cfg.perihelion_doy, t_year_s=cfg.t_year_s
+        )
 
     sw_all = _coupling.surface_shortwave(
         sw_toa, c_col, cloud_albedo=cfg.cloud_albedo, surface_albedo=effective_surf.albedo

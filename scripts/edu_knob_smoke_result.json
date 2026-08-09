@@ -1,0 +1,191 @@
+{
+ "n_days": 1.0,
+ "results": {
+  "baseline": {
+   "asr": 273.74817714425706,
+   "olr": 300.1451585872153,
+   "sea_ice_area_frac": 0.14215002166658436,
+   "h_ice_mean_ocean": 0.44932920947377725,
+   "ocean_mean_t": 287.25206885022027,
+   "cf": 0.1342534541832987,
+   "ocean_drift_k": 1.1769694590635424,
+   "tropic_drift_k": 0.03416753588761215,
+   "hash": "ee582aae67b9d1b6b45c922f4bd2ecdadc82466745108565588f218ba08524d7",
+   "elapsed_s": 125.8,
+   "ms_per_step": 2621.2
+  },
+  "s0_plus5pct": {
+   "asr": 287.59885758298816,
+   "olr": 300.35278978020807,
+   "sea_ice_area_frac": 0.14215002166658436,
+   "h_ice_mean_ocean": 0.4492244492125423,
+   "ocean_mean_t": 287.2845823603628,
+   "cf": 0.13561801489381708,
+   "ocean_drift_k": 1.1720462536737644,
+   "tropic_drift_k": 0.033189121430299784,
+   "hash": "e1cf3ffefc9fbe1f9b4a9c53c82008cdf98eb754e12479c1aec7668035ba9e31",
+   "elapsed_s": 2.1,
+   "ms_per_step": 44.2
+  },
+  "land_albedo_desert": {
+   "asr": 265.01078026119393,
+   "olr": 299.7728431906989,
+   "sea_ice_area_frac": 0.14215002166658436,
+   "h_ice_mean_ocean": 0.4493312160890126,
+   "ocean_mean_t": 287.24730847713226,
+   "cf": 0.13245505301066648,
+   "ocean_drift_k": 1.1824813562942147,
+   "tropic_drift_k": 0.034295570401044036,
+   "hash": "294bd0ca91abf2353a48dd90e79841dbd769f4fd9f1badfb84379d394aebb0e9",
+   "elapsed_s": 2.5,
+   "ms_per_step": 51.1
+  },
+  "ocean_albedo_020": {
+   "asr": 248.7601347449841,
+   "olr": 300.1356227605061,
+   "sea_ice_area_frac": 0.14215002166658436,
+   "h_ice_mean_ocean": 0.4493435865342057,
+   "ocean_mean_t": 287.23413452911257,
+   "cf": 0.13185292741270369,
+   "ocean_drift_k": 1.1793754872103734,
+   "tropic_drift_k": 0.038278468926142006,
+   "hash": "35f8aadbd0996879d812f59e8d67e5649a9ec0812476793a3ecfe2890d5e5e04",
+   "elapsed_s": 2.1,
+   "ms_per_step": 43.4
+  },
+  "h_ice_init_2m_50deg": {
+   "asr": 268.5097836219284,
+   "olr": 299.9905053146033,
+   "sea_ice_area_frac": 0.1961387259647967,
+   "h_ice_mean_ocean": 0.39107937629810224,
+   "ocean_mean_t": 287.0026635291546,
+   "cf": 0.13928065517447774,
+   "ocean_drift_k": 1.4183272909688334,
+   "tropic_drift_k": 0.03421782386126044,
+   "hash": "2d9dc3bfe6c447756cf7b398922a5b0c0a6cf7d686290ece1a0cf36fb6a42000",
+   "elapsed_s": 2.1,
+   "ms_per_step": 43.9
+  },
+  "ice_albedo_bright_with_init_ice": {
+   "asr": 265.91120605355775,
+   "olr": 299.90497584532795,
+   "sea_ice_area_frac": 0.1961387259647967,
+   "h_ice_mean_ocean": 0.3917681140900226,
+   "ocean_mean_t": 286.8536033160266,
+   "cf": 0.14031807156806467,
+   "ocean_drift_k": 1.476894986517079,
+   "tropic_drift_k": 0.03422492512273193,
+   "hash": "7cffbd7136ecfbf999fdcaf6933502f211ec2ac32c8e86334375dce0b888f097",
+   "elapsed_s": 2.5,
+   "ms_per_step": 51.0
+  },
+  "mld_10m": {
+   "asr": 276.94098906582764,
+   "olr": 300.2525373881011,
+   "sea_ice_area_frac": 0.14215002166658436,
+   "h_ice_mean_ocean": 0.0889853835322879,
+   "ocean_mean_t": 287.45093947190526,
+   "cf": 0.1349396564175236,
+   "ocean_drift_k": 0.9719889925540245,
+   "tropic_drift_k": 0.1648000726463948,
+   "hash": "a7c38ef8b32499cc839f90a039f3ce7d602efbabda027683aa658d403f4c66ee",
+   "elapsed_s": 2.1,
+   "ms_per_step": 43.8
+  },
+  "omega_x2_day_half": {
+   "asr": 276.2008486711107,
+   "olr": 300.03502101509804,
+   "sea_ice_area_frac": 0.14215002166658436,
+   "h_ice_mean_ocean": 0.449419135827023,
+   "ocean_mean_t": 287.487538207284,
+   "cf": 0.1324537992128619,
+   "ocean_drift_k": 0.8781536808536529,
+   "tropic_drift_k": 0.02052891741837281,
+   "hash": "173dcbe6cfb3fd74230907e179fafb91a4914a8961369aedfaea1020ef7cc120",
+   "elapsed_s": 2.4,
+   "ms_per_step": 50.6
+  },
+  "obliquity_45": {
+   "asr": 273.81512695632824,
+   "olr": 300.1544924390157,
+   "sea_ice_area_frac": 0.14215002166658436,
+   "h_ice_mean_ocean": 0.44933527952547264,
+   "ocean_mean_t": 287.2536734033643,
+   "cf": 0.13430280363110741,
+   "ocean_drift_k": 1.1663672852758262,
+   "tropic_drift_k": 0.03416984158978273,
+   "hash": "021dfd2a0e94d9153843cd2611fe6ed7a8b97fa1ddaf93143966660845fd1062",
+   "elapsed_s": 2.1,
+   "ms_per_step": 44.0
+  },
+  "t_year_div10": {
+   "asr": 273.5026141816251,
+   "olr": 300.242466652324,
+   "sea_ice_area_frac": 0.14215002166658436,
+   "h_ice_mean_ocean": 0.4493803592964187,
+   "ocean_mean_t": 287.2718305250567,
+   "cf": 0.134306910252477,
+   "ocean_drift_k": 1.1026688254370363,
+   "tropic_drift_k": 0.03421622646707126,
+   "hash": "0e919096146b39e58257f2ad8b3e2ccb65afba3d509aa22fb82bbaaedcf3ff33",
+   "elapsed_s": 2.2,
+   "ms_per_step": 45.1
+  },
+  "eccentricity_03_peri0": {
+   "asr": 555.6645500089897,
+   "olr": 303.2973531921816,
+   "sea_ice_area_frac": 0.14215002166658436,
+   "h_ice_mean_ocean": 0.446706786025637,
+   "ocean_mean_t": 287.70154432505626,
+   "cf": 0.1692572013123587,
+   "ocean_drift_k": 1.2656002825560555,
+   "tropic_drift_k": 0.16590036209949707,
+   "hash": "6ed76d0be3de88a475623ac76ddc6f08c5d38772a33aaec0d62834c45235e34b",
+   "elapsed_s": 2.4,
+   "ms_per_step": 49.8
+  }
+ },
+ "verdicts": {
+  "s0_plus5pct": {
+   "pass": true,
+   "detail": "asr: 287.5989 > 273.7482 (ref=baseline)"
+  },
+  "land_albedo_desert": {
+   "pass": true,
+   "detail": "asr: 265.0108 < 273.7482 (ref=baseline)"
+  },
+  "ocean_albedo_020": {
+   "pass": true,
+   "detail": "asr: 248.7601 < 273.7482 (ref=baseline)"
+  },
+  "h_ice_init_2m_50deg": {
+   "pass": true,
+   "detail": "sea_ice_area_frac: 0.1961 > 0.1422 (ref=baseline)"
+  },
+  "ice_albedo_bright_with_init_ice": {
+   "pass": true,
+   "detail": "asr: 265.9112 < 268.5098 (ref=h_ice_init_2m_50deg)"
+  },
+  "mld_10m": {
+   "pass": true,
+   "detail": "tropic_drift_k: 0.1648 > 0.0342 (ref=baseline)"
+  },
+  "omega_x2_day_half": {
+   "pass": true,
+   "detail": "hash != baseline"
+  },
+  "obliquity_45": {
+   "pass": true,
+   "detail": "hash != baseline"
+  },
+  "t_year_div10": {
+   "pass": true,
+   "detail": "hash != baseline"
+  },
+  "eccentricity_03_peri0": {
+   "pass": true,
+   "detail": "asr: 555.6646 > 273.7482 (ref=baseline)"
+  }
+ },
+ "all_pass": true
+}

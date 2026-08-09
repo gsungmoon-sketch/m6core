@@ -133,9 +133,15 @@ def test_ice_albedo_reverted_to_candidate_pending_full_gate_reapplication():
 def test_all_m6core_submodules_finds_the_known_physics_modules():
     """`all_m6core_submodules()`가 m6core 물리 서브패키지의 실제 .py 모듈 전부를
     찾는지 확인 — 2026-08-06 기준 실측 23개(디렉토리 직접 스캔과 대조 확인됨),
-    이 재검토가 실제로 놓쳤던 `radiation.column_rce`가 반드시 포함돼야 한다."""
+    이 재검토가 실제로 놓쳤던 `radiation.column_rce`가 반드시 포함돼야 한다.
+
+    2026-08-06 climate-edu Phase 0: `dycore.checkpoint`(체크포인트 저장/복원, 신규
+    모듈 — 의도적 추가) 편입으로 23→24. 이 카운트는 "모듈이 몰래 추가되면 걸리는"
+    트립와이어라 의도적 추가 시에만 여기서 함께 올린다(checkpoint.py는 수치 상수
+    없음 — @const 태깅 대상 0건, 스캔에 포함돼도 레지스트리 무영향)."""
     mods = greg.all_m6core_submodules()
-    assert len(mods) == 23, mods
+    assert len(mods) == 24, mods
+    assert "m6core.dycore.checkpoint" in mods
     assert "m6core.radiation.column_rce" in mods
     assert "m6core.radiation.bands" in mods
     # tests/scripts는 __init__.py가 없는 비-패키지 디렉토리라 스캔 대상이 아니다.

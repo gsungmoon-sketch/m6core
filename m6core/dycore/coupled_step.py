@@ -326,6 +326,24 @@ class Stage3Config:
     #   비교용 clear-cal은 bands.K_CO2_BAND3_CLEAR(0.31) 전달
     bands4: "Optional[tuple]" = None  # 완전 커스텀 밴드 주입(지정 시 co2_ppm/co2_k_band3 무시,
     #   _bands.Band 튜플이어야 함 — frozen 오버레이·어블레이션 실험용 공개 API)
+    # --- Phase 0 교육노브 10종 (2026-08-06, climate-edu PLAN.md §2.2 — 전부 기본값이면
+    # 종전과 byte-identical: None 기본은 하류 함수가 종전 모듈상수를 그대로 쓰고,
+    # float 기본은 종전 하드코딩과 같은 소스의 같은 값. co2_ppm=280 선례와 동일 규율) ---
+    s0_toa: float = _units.S0_TOA  # 태양상수 [W/m^2] — step()의 insolation 호출에 직접 전달
+    land_albedo: Optional[float] = None  # None -> surface/land.LAND_ALBEDO(0.25). init_state 1회 소비
+    ice_albedo: Optional[float] = None  # None -> ocean_ice/seaice.ICE_ALBEDO(0.55). 매 스텝 소비
+    #   (ocean_albedo는 기존 필드 재사용 — effective_surface_fields 인자화로 '0.06 덮어쓰기
+    #   함정'(seaice.py 구 :504) 해소, ice_enabled=True에서도 이제 실효)
+    h_ice_init_m: float = 0.0  # >0이면 초기 해빙: |lat|>=h_ice_init_lat_deg 해양셀 균일 두께[m]
+    h_ice_init_lat_deg: float = 60.0  # 위 초기장의 위도 임계 [deg]
+    mld_m: Optional[float] = None  # 해양 혼합층 깊이[m], None -> land.OCEAN_MIXED_LAYER_DEPTH_M(50)
+    omega: Optional[float] = None  # 자전각속도[rad/s], None -> core/units.OMEGA. si_solver의
+    #   기존 override 배선(SIDycore(omega=...))에 연결. ⚠️자전 변경 시 t_day_s와 한 쌍으로
+    t_day_s: Optional[float] = None  # 일조(태양일) 주기[s], None -> surface/diurnal.T_DAY_S(86400)
+    obliquity_deg: Optional[float] = None  # 자전축 기울기[deg], None -> seasonal.OBLIQUITY_DEG(23.44)
+    t_year_s: Optional[float] = None  # 공전주기[s], None -> seasonal.T_YEAR_S(365.25d)
+    eccentricity: float = 0.0  # 궤도 이심률 [0,1). 0이면 거리인자 곱 연산 자체를 스킵(byte-identical)
+    perihelion_doy: float = 0.0  # 근일점 통과 시각[day, t=0=춘분 기준] — eccentricity>0일 때만 의미
 
 
 def bands4_from_config(cfg: "Stage3Config") -> tuple:
@@ -390,6 +408,9 @@ class StepDiagnostics:
     t_lowest_max: float
     qv_max: float
     precip_field: torch.Tensor  # (J,I) kg/m^2/s, 진단용 전체 격자 강수(대류+대규모)
+    cloud_field: torch.Tensor  # (J,I) [-] 컬럼 최대(max-overlap) 구름분율 c_col — Phase 0
+    #   (2026-08-06, climate-edu PLAN.md §2.3 "2D 구름장 미노출" 해소). precip_field와
+    #   동일하게 텐서 그대로라 sync 비용이 없어 sync_diag=False에서도 항상 실값.
     # --- Stage4 진단 ---
     sea_ice_area_frac: float  # 해양 면적 대비 결빙 셀 면적비(가우스 구적 가중)
     h_ice_max: float  # m, 이 스텝의 최대 빙두께
@@ -406,7 +427,7 @@ class StepDiagnostics:
 def init_state(cfg: Stage3Config, *, t_surf_eq_k: float = 300.0, t_surf_pole_k: float = 260.0, qv_init: float = 3.0e-3) -> Stage3State:
     """초기상태: 정지대기, 위도의존 초기 Ts/T 프로파일(관측 유사 형태, 평형은
     스핀업 동안 스스로 찾아가야 함 — 정확한 초기조건이 검증기준이 아니다)."""
-    d = SIDycore(N=cfg.N, L=cfg.L, stretch=cfg.stretch, dev=cfg.dev, dtype=cfg.dtype)
+    d = SIDycore(N=cfg.N, L=cfg.L, stretch=cfg.stretch, omega=cfg.omega, dev=cfg.dev, dtype=cfg.dtype)
     sp = d.sp
     sin2 = torch.sin(sp.lat) ** 2
     Ts_zonal = t_surf_eq_k - (t_surf_eq_k - t_surf_pole_k) * sin2
@@ -420,7 +441,13 @@ def init_state(cfg: Stage3Config, *, t_surf_eq_k: float = 300.0, t_surf_pole_k: 
         land_mask = _land.build_land_mask(sp.lat, sp.lon)
     else:
         land_mask = torch.zeros((sp.J, sp.I), dtype=torch.bool, device=cfg.dev)
-    surf = _land.build_surface_params(land_mask, ocean_albedo=cfg.ocean_albedo, dtype=cfg.dtype)
+    surf = _land.build_surface_params(
+        land_mask,
+        ocean_albedo=cfg.ocean_albedo,
+        land_albedo=cfg.land_albedo,
+        mld_m=cfg.mld_m,
+        dtype=cfg.dtype,
+    )
 
     T_atm_zonal = Ts_zonal - 10.0  # 대기 초기온도는 지표보다 살짝 낮게(안정성)
     d.zeta.zero_()
@@ -441,8 +468,16 @@ def init_state(cfg: Stage3Config, *, t_surf_eq_k: float = 300.0, t_surf_pole_k: 
     qv = torch.full((cfg.L, sp.J, sp.I), qv_init, device=cfg.dev, dtype=cfg.dtype)
     ps_prev = torch.full((sp.J, sp.I), d.p0, device=cfg.dev, dtype=cfg.dtype)
 
-    # --- Stage4: 해빙 초기상태(전무) + OHT 수렴장(정적, 1회 구성) ---
+    # --- Stage4: 해빙 초기상태(기본 전무) + OHT 수렴장(정적, 1회 구성) ---
+    # Phase 0 교육노브 h_ice_init_m(2026-08-06, PLAN.md §2.2): >0이면 위도 임계
+    # 초기장(|lat|>=h_ice_init_lat_deg 해양셀 균일 두께). 기본 0.0이면 종전과
+    # 동일한 zeros — 조건 분기 자체가 안 타서 byte-identical.
     h_ice = torch.zeros((sp.J, sp.I), device=cfg.dev, dtype=cfg.dtype)
+    if cfg.h_ice_init_m > 0.0:
+        lat_deg = sp.lat * 180.0 / torch.pi
+        polar = (lat_deg.abs() >= cfg.h_ice_init_lat_deg).view(-1, 1).expand(sp.J, sp.I)
+        h_init = min(float(cfg.h_ice_init_m), float(_seaice.NUM_REGULARIZERS.H_ICE_MAX_M))
+        h_ice = torch.where(polar & ~land_mask, torch.full_like(h_ice, h_init), h_ice)
     if cfg.oht_enabled:
         q_oht = _oht.build_qflux_field(sp, cfg.oht_peak_pw, ocean_mask=~land_mask)
     else:
@@ -624,7 +659,9 @@ def step(
     # 되먹임의 실제 배선 지점(a) — 모듈독스트링 §Stage4. ice_enabled=False면
     # Stage3와 완전히 동일한 정적 state.surf 그대로 사용(회귀비교용).
     effective_surf = (
-        _seaice.effective_surface_fields(state.surf, state.h_ice)
+        _seaice.effective_surface_fields(
+            state.surf, state.h_ice, ice_albedo=cfg.ice_albedo, ocean_albedo=cfg.ocean_albedo
+        )
         if cfg.ice_enabled
         else state.surf
     )
@@ -634,13 +671,25 @@ def step(
     # 하루평균 닫힌형 일사(insolation_toa_daily_mean, lon/시각 무관)를 쓴다(모듈독
     # 스트링 §구조요소 디버그/어블레이션 토글 — 각 토글의 정확한 수식 근거).
     if cfg.seasonal_cycle_enabled:
-        decl = _seasonal.declination(torch.tensor(state.t_seconds, dtype=cfg.dtype, device=cfg.dev))
+        decl = _seasonal.declination(
+            torch.tensor(state.t_seconds, dtype=cfg.dtype, device=cfg.dev),
+            t_year_s=cfg.t_year_s,
+            obliquity_deg=cfg.obliquity_deg,
+        )
     else:
         decl = torch.zeros((), dtype=cfg.dtype, device=cfg.dev)
     if cfg.diurnal_cycle_enabled:
-        sw_toa = _diurnal.insolation_toa(sp.lat, sp.lon, state.t_seconds, decl, _units.S0_TOA)
+        sw_toa = _diurnal.insolation_toa(
+            sp.lat, sp.lon, state.t_seconds, decl, cfg.s0_toa, t_day_s=cfg.t_day_s
+        )
     else:
-        sw_toa = _diurnal.insolation_toa_daily_mean(sp.lat, decl, _units.S0_TOA)
+        sw_toa = _diurnal.insolation_toa_daily_mean(sp.lat, decl, cfg.s0_toa)
+    # Phase 0 이심률 노브(PLAN.md §2.2 신규): e=0(기본)이면 곱 연산 자체를 스킵해
+    # byte-identical. 거리인자는 스칼라라 (J,I) 브로드캐스트 곱 1회 비용뿐.
+    if cfg.eccentricity != 0.0:
+        sw_toa = sw_toa * _seasonal.orbital_distance_factor(
+            state.t_seconds, cfg.eccentricity, cfg.perihelion_doy, t_year_s=cfg.t_year_s
+        )
     sw_result = _coupling.surface_shortwave(
         sw_toa, c_col, cloud_albedo=cfg.cloud_albedo, surface_albedo=effective_surf.albedo
     )
@@ -833,6 +882,7 @@ def step(
             t_lowest_max=float(Tg_new[-1].max()),
             qv_max=float(qv_new.max()),
             precip_field=precip_field,
+            cloud_field=c_col,
             sea_ice_area_frac=sea_ice_area_frac,
             h_ice_max=h_ice_max_diag,
             h_ice_mean_ocean=h_ice_mean_ocean,
@@ -869,6 +919,7 @@ def step(
             t_lowest_max=_nan,
             qv_max=_nan,
             precip_field=precip_field,
+            cloud_field=c_col,
             sea_ice_area_frac=_nan,
             h_ice_max=_nan,
             h_ice_mean_ocean=_nan,

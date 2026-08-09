@@ -6009,3 +6009,149 @@ dycore/coupled_step.py·radiation/column_rce.py 동기) + 청천 알베도 보�
 조합이 **CO2 abrupt2x 실험의 piControl 기준(컨트롤 런) 상태**다. 특성화 정본 =
 `scratchpad/cloud4_interp_verify_870day_a357_result.json`(traj 871일 포함).
 4차 재보정 캠페인 완전 종결(0.4696→0.335→0.385→0.357 확정, eps 0.3719→0.331).
+
+## CO2 실험 인프라 구현 3건 — co2_ppm 노브·하드코딩 해소·ppm 보정 검증 (2026-08-06, "CO2 표현 적절성 검토" §3 권고안 구현)
+
+직전 검토 절("CO2 표현 적절성 검토")의 권고 구현안을 그대로 구현. 물리 기본
+거동 무변경(dry-gate byte-identical 상시 게이트化), m5dev·hpe_si.py 무수정.
+
+### 1) 구현 — 공개 API
+
+- **radiation/bands.py**: `CO2_PPM_REF=280.0`(@const OBS, Myhre 1998 기준점),
+  `K_CO2_BAND3=0.43`(@const FREE, frozen 실측 allsky-cal — 검토 §2 역산 0.426),
+  `K_CO2_BAND3_CLEAR=0.31`(@const FREE, clear-cal 0.309, m5dev 0.308 교차검증).
+  `default_bands4(co2_ppm=280.0, *, k_co2_band3=None)` — BAND3(co2_15um)
+  tau_dry_scale에 `k·ln(co2_ppm/280)` 로그법칙 가산(m5dev spectral_band.py 이식,
+  dry 형상 σ² 위라 연직형상 불변). **co2_ppm==280이면 가산 부동소수 연산 0회
+  경로로 종전 튜플 구성 그대로 반환**(PROBE-08 dry-gate). 가드: 비양수 ppm·
+  BAND3 dry 음수화(ppm≲78) ValueError.
+- **dycore/coupled_step.py**: `Stage3Config`에 `co2_ppm=280.0`/`co2_k_band3=None
+  (None→0.43, clear-cal은 bands.K_CO2_BAND3_CLEAR 전달)`/`bands4=None(완전 커스텀
+  튜플 주입 — frozen 오버레이·어블레이션용)` 3필드 추가. step():571 하드코딩을
+  공개 함수 `bands4_from_config(cfg)`(단일 해석 진입점)로 교체.
+- **일관 배선(검토 §1 "네 소비 경로")**: step() 인라인 루프 + _lw_olr_pass
+  clear-sky 패스(같은 bands4 변수) / gates/benchmark.py::radiative_diagnostics_
+  from_state(→ bands4_from_config) / radiation/column_rce.py(ColumnConfig에
+  co2_ppm·co2_k_band3 동일 노브). 기존 호출자 전원 무변경 하위호환(기본값 경로).
+- 호출 예(abrupt2x): `cs.Stage3Config(N=21, L=20, dt_seconds=1800.0, dev="cuda",
+  dtype=torch.float64, co2_ppm=560.0)` — 이제 몽키패치 없이 공개 API만으로 가능.
+
+### 2) byte-identical 증빙 (dry-gate)
+
+- N=8/L=4 CPU f64 20스텝 프로그노스틱 전 텐서(zeta/delta/T/q/qv/Ts/T_sub/h_ice)
+  sha256: 기본 cfg = co2_ppm=280 명시 = **종전 하드코딩 구성 수동 튜플 주입** 3원
+  전부 `a85ebdb01909884d…` 일치(diag.olr/olr_clear도 bit 일치). benchmark 경로
+  RadiativeDiagnostics 전 필드 일치, column_rce 30스텝 결과 일치.
+- 정직 기록: 구현 도중 사전 캡처 기준해시가 불일치했는데, 원인은 본 작업이 아니라
+  **병렬 EEI 미세조준 에이전트의 a_cloud 0.350→0.357 확정 커밋**(clouds/
+  coupling.py 13:52, 본 작업 파일과 무교차)이 기준 캡처(13:51)와 재검증 사이에
+  끼었기 때문 — 확정 소스에서 3원 비교로 재증빙 완료. 이 게이트는
+  tests/test_co2_forcing.py로 상시화(아래 4).
+
+### 3) ppm↔강제력 표 (frozen 재실측 — 검토 §2 승계, 새 300일 런 없음)
+
+방법: ① 검토 §2의 300일 결과 json(FAM_A=BAND3 배율 — co2_ppm 노브와 동일 교란
+패밀리, Δτ₃=0.55(m−1)) 곡선을 Δτ₃=k·ln(ppm/280)에서 선형보간 ② 소형화 실측:
+100일 결합런(동일 N21/L20/dt1800/f64/cuda) tail day48-100(n=53) frozen 오버레이로
+`default_bands4(ppm)` **실구현 API** 직접 재실측(항등성 maxdiff 0.0). 스크립트
+`<scratchpad>/co2_ppm_forcing_check.py`(+`_result.json`, 원본 승계·개작).
+
+| co2_ppm | cal | Δτ₃ | F_allsky [W/m²] 300일tail 보간 | F_allsky 100일mini 실측 | F_clear 보간 / mini |
+|---|---|---|---|---|---|
+| 280 | — | 0 | 0 | **정확히 0.0**(항등) | 0 / 0.0 |
+| 560 (2x) | allsky 0.43 | +0.298 | **+3.73** | **+3.71 ±0.18** | +5.03 / +5.07 |
+| 560 (2x) | clear 0.31 | +0.215 | +2.75 | +2.74 | **+3.71** / +3.74 |
+| 1120 (4x) | allsky 0.43 | +0.596 | +6.86 | +6.85 | +9.25 / +9.36 |
+| 1120 (4x) | clear 0.31 | +0.430 | +5.15 | +5.16 | +6.95 / +7.06 |
+
+- **판정: co2_ppm=560, K=0.43(allsky-cal)이 F_allsky=3.7±0.2 충족**(보간 +3.73,
+  실측 +3.71). clear-cal 0.31은 F_clear=3.71로 m5dev C4a 청천 관례(+3.67)와 정합.
+- 4x(1120): allsky +6.86 = 2×3.7(=7.4) 대비 −7% — 검토 §2의 "배증당 −12% 포화,
+  보정은 2x 한 점" 그대로. 4x급 실험 시 재보정 또는 감쇠 명시(검토 권고 유지).
+- 강제력의 상태의존 실측(소형화 창 선정 근거): day40-60 창 +3.33(구름 스핀업
+  과다 마스킹) / day48-100 +3.71 / day84-100 +3.91 / 300일 tail +3.73 — 수 %
+  상태의존은 검토 §2 주의사항과 일치, 확정 piControl 상태 재보정 권고 유효.
+
+### 4) pytest — 219 passed (기준 214 + 신설 5)
+
+`tests/test_co2_forcing.py` 신설: ① bands dry-gate(무인자==280.0==정수280,
+BAND3 상수 그대로) ② 로그법칙 Δτ₃ 정확 재현(양 cal)+타밴드 무변경+가드 2종
+③ step() 3원 byte-identical(해시+diag) ④ benchmark·column_rce dry-gate+560
+실효(침묵 no-op 방지) ⑤ 소형화 frozen 강제력 게이트: 100일 런 tail day48-100,
+오버레이 항등성 0.0 단언 + 280 강제력 정확 0.0 + **560 allsky 3.7±0.2** + 1120
+단조·로그포화(<2배). ⑤는 단독 ~2.5분(cuda)/~4분(cpu). 전체
+`python3 -m pytest m6core/tests -q` = **219 passed** (303s, 경고 4건 기존과 동일).
+
+### 5) 남은 것(검토 §7 후속과 동일)
+
+확정 piControl 상태에서 k_co2 1회 재보정(저비용, 동일 스크립트) → abrupt2x
+10-15년 런(검토 §4 프로토콜, EEI 큰 런 종료 후 GPU 단독 점유 시).
+
+
+## climate-edu Phase 0 — 교육노브 10종 배선 + 인프라 3종 (2026-08-06, fable 에이전트, PLAN.md §7 P0 임무)
+
+정본 임무서: climate-edu PLAN.md §2.2/§2.3/§7(P0). GPU 불사용(ECS 캠페인 점유
+중 — 스모크 전부 CPU). **완료판정 §9-P0 3항 전부 충족**: 전 테스트 240 통과(기존
+219 무회귀 + 신설 21) + 노브 10종 디폴트 무변경 회귀 + 체크포인트 왕복 동일.
+
+### 1) 노브 10종 Stage3Config 배선 (기본값=byte-identical, co2_ppm=280 선례 규율)
+| 노브 | cfg 필드 | 배선 지점 |
+|---|---|---|
+| 태양상수 | `s0_toa`(기본 units.S0_TOA) | step()/benchmark 인솔레이션 호출 2곳 cfg 참조로 교체 |
+| 녹지알베도 | `land_albedo`(None→LAND_ALBEDO) | build_surface_params 인자화 |
+| 빙하알베도 | `ice_albedo`(None→ICE_ALBEDO) | effective_surface_fields 인자화 |
+| 초기 해빙 | `h_ice_init_m`+`h_ice_init_lat_deg` | init_state 위도임계 초기장(H_ICE_MAX 캡) |
+| 혼합층깊이 | `mld_m`(None→OCEAN_MIXED_LAYER_DEPTH_M) | build_surface_params 인자화(c_ml 직결) |
+| 자전 | `omega`(None→units.OMEGA) | SIDycore 기존 override에 연결(t_day_s와 한 쌍) |
+| 일조주기 | `t_day_s`(None→T_DAY_S) | insolation_toa(t_day_s=) 플럼빙 |
+| 자전축 | `obliquity_deg`(None→23.44) | declination(obliquity_deg=) 플럼빙 |
+| 공전주기 | `t_year_s`(None→T_YEAR_S) | declination(t_year_s=) 플럼빙 |
+| 이심률 | `eccentricity`+`perihelion_doy` | **신규** seasonal.orbital_distance_factor() — (a/r)²=(1+e·cosν)²/(1-e²)², ν=M+2e·sinM 1차 근사, e=0이면 곱 자체 스킵 |
+
+- **ocean_albedo 덮어쓰기 함정 해소**(구 seaice.py:504): effective_surface_fields가
+  모듈상수 0.06으로 매스텝 덮어쓰던 것을 인자화 — coupled_step/benchmark가
+  cfg.ocean_albedo 명시 전달. ice_enabled=True에서도 이제 실효(전용 테스트로 고정).
+- gates/benchmark.py::radiative_diagnostics_from_state도 동일 노브 일관 배선.
+
+### 2) byte-identical 증빙 (수정 전후 동일 코드경로 실측)
+- 스크래치 `p0_baseline_hash.py`: 7개 구성(small 기본/ice-off/ice-oht-off/diurnal-off/
+  seasonal-off/aqua ×20스텝 + T21 기본 ×5스텝, CPU FP64) 프로그노스틱 전 텐서
+  sha256 + diag — **수정 전 == 수정 후 7/7 완전 일치**(어블레이션 변형 포함).
+- 상시 게이트: tests/test_edu_knobs.py::test_all_knobs_explicit_defaults_byte_identical
+  (기본 cfg vs 10종 명시기본 주입 — 해시+diag bit 일치), benchmark 경로 동형 테스트.
+
+### 3) 인프라 3종 (§2.3)
+- `diag.cloud_field`: StepDiagnostics에 c_col(컬럼 max-overlap 구름분율, (J,I) 텐서)
+  노출 — sync_diag=False에서도 실값(sync 비용 0), 스칼라 column_cloud_fraction과
+  면적가중 평균 정합 테스트.
+- `dycore/checkpoint.py` **신규 모듈**: save/load_checkpoint(torch.save dict).
+  leapfrog `d._prev`까지 저장 — **왕복 재개 byte-identical**(6스텝→save→load→4스텝
+  == 연속 10스텝, 노브 조합 cfg에서도 동일) + 구조 불일치(N/L/stretch/dtype/omega)
+  즉시 ValueError. ECS 캠페인 스크래치 ecs_lib.py 왕복 인프라의 정식 in-tree 판
+  (필드셋 상위집합: Tref/tau_diff/surf 명시 저장 — cfg 재해석 무의존).
+  gates/registry 모듈 트립와이어 23→24 갱신(의도적 추가, 상수 0건이라 태깅 무영향).
+- `scripts/edu_snapshot_writer.py`: 4h(=8스텝) 간격 4필드(ts_k/cloud_frac/
+  precip_kg_m2_s/h_ice_m) float16 npz 청크 라이터. GPU 버퍼 누적→flush_every(100)
+  프레임마다 1회만 CPU 하강(sync_diag=False 경로 보존), 청크별 완결 저장+meta.json
+  원자적 갱신(중간 저장 규율 — close() 없이 죽어도 flush분 유실 0, 전용 테스트).
+  meta에 Gaussian lat/lon 실좌표 포함(PLAN §2.3 "등간격 아님" 프론트 보간용).
+  scripts/는 비-패키지 유지(registry 스캔 제외 설계 존중) — 테스트는 경로 로드.
+
+### 4) 스모크 (scripts/edu_knob_smoke.py, T21 1모델일 48스텝 CPU ~45-55ms/step)
+10노브 전 변형 **10/10 PASS**(edu_knob_smoke_result.json): s0+5% ASR 273.7→287.6↑ /
+사막화 265.0↓ / ocean_albedo0.2 248.8↓ / 초기해빙 결빙면적 0.142→0.196↑ / 밝은빙
+ASR 268.5→265.9↓ / mld10m 열대드리프트 0.034→0.165K↑(전해양 지표는 결빙고정 반전
+때문에 부적합 — 1차 스모크에서 실측 발견 후 지표 교정) / 자전·자전축·공전주기 상태
+분기 확인 / e=0.3 근일점 ASR 555.7↑(거리인자 ~2.04 정합). 2회 실행 수치 bit 동일
+(결정론 재현). 1년+ 단런은 임무서대로 ECS 유휴 시로 이월.
+
+### 5) 공유 파일 충돌 명시 (병렬 ECS 에이전트 대비)
+수정: dycore/coupled_step.py(Config 필드+플럼빙+cloud_field), gates/benchmark.py,
+surface/land.py, surface/seasonal.py, ocean_ice/seaice.py, tests/test_gates_registry.py
+(트립와이어 24). 신규: dycore/checkpoint.py, scripts/edu_knob_smoke.py,
+scripts/edu_snapshot_writer.py, tests/test_edu_{knobs,snapshot}.py,
+tests/test_checkpoint.py. 진행 중 ECS 런(ecs_ctrl15_run.py)은 기수정 전 로드된
+모듈이라 무영향 — 단 **재시작 시 신 코드로 실행되며 기본값 byte-identical이라
+결과 불변**(위 §2 증빙). StepDiagnostics 필드 추가(cloud_field)로 위치 인자
+생성 코드가 있다면 깨질 수 있으나 전 코드베이스 키워드 생성 확인 완료.
+

@@ -33,6 +33,7 @@ from ..core.tags import ConstSource, const, verify_all_tagged
 
 __all__ = [
     "declination",
+    "orbital_distance_factor",
     "T_YEAR_S",
 ]
 
@@ -71,6 +72,48 @@ def declination(
     obliq_deg = OBLIQUITY_DEG if obliquity_deg is None else obliquity_deg
     obliq = math.radians(obliq_deg)
     return obliq * torch.sin(2.0 * math.pi * t_seconds / t_year)
+
+
+def orbital_distance_factor(
+    t_seconds: float,
+    eccentricity: float,
+    perihelion_doy: float = 0.0,
+    t_year_s: float = None,
+) -> float:
+    """궤도 이심률에 의한 일사 거리인자 `(a/r)^2` [무차원 스칼라] — Phase 0 신규
+    (climate-edu PLAN.md §2.2 "이심률 — 구조적 부재" 해소, 2026-08-06).
+
+    타원궤도에서 순간 TOA 일사는 원궤도값에 `(a/r)^2 = (1+e*cos(nu))^2/(1-e^2)^2`
+    를 곱한 것과 같다(nu=진근점이각, 표준 궤도역학 — 예: Hartmann *Global Physical
+    Climatology* §2 / Berger 1978). 교육용 근사 수준(PLAN.md 명시 허용):
+    Kepler 방정식을 풀지 않고 **equation of center 1차 근사** `nu ≈ M + 2e*sin(M)`
+    (M=평균근점이각)을 쓴다 — e<=0.3 범위에서 거리인자 상대오차 수 % 이내로 교육
+    목적에 충분하며, `e=0`이면 정확히 1.0을 반환한다(호출부 `coupled_step.step()`은
+    `eccentricity != 0.0`일 때만 이 함수를 호출·곱셈하므로 기본 경로는 곱셈 연산
+    자체가 없어 byte-identical).
+
+    인자:
+      t_seconds     : 모델 시각 [s] (t=0 = 북반구 춘분, `declination`과 동일 관례)
+      eccentricity  : 궤도 이심률 e [0, 1)
+      perihelion_doy: 근일점 통과 시각 [day, t=0 기준] — 지구 현재값은 춘분(3/20)
+                      기준 약 −76일(1/3 근일점). 기본 0.0(순수 위상 관례,
+                      declination 독스트링과 동일 원칙 — 특정 날짜 위상은 검증
+                      대상이 아님)
+      t_year_s      : 공전주기 [s] (None -> T_YEAR_S)
+    반환: float 스칼라 (a/r)^2
+    """
+    e = float(eccentricity)
+    if e == 0.0:
+        return 1.0
+    if not (0.0 <= e < 1.0):
+        raise ValueError(f"eccentricity는 [0,1) 범위여야 함: {e}")
+    t_year = float(T_YEAR_S if t_year_s is None else t_year_s)
+    M = 2.0 * math.pi * (float(t_seconds) - float(perihelion_doy) * 86400.0) / t_year
+    # equation of center 2차 근사 — 1차(ν=M+2e·sinM)는 e=0.3에서 궤도평균
+    # (a/r)²가 +1.4% 편향(≈CO2 배증급). 2차 항 추가로 −0.1%로 축소
+    # (2026-08-09, 근일점/원일점 값은 sin2M=0이라 불변).
+    nu = M + 2.0 * e * math.sin(M) + 1.25 * e * e * math.sin(2.0 * M)
+    return (1.0 + e * math.cos(nu)) ** 2 / (1.0 - e * e) ** 2
 
 
 verify_all_tagged(__name__, globals())

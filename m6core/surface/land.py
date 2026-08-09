@@ -363,13 +363,22 @@ def build_surface_params(
     land_mask: torch.Tensor,
     *,
     ocean_albedo: float,
+    land_albedo: float = None,
+    mld_m: float = None,
     dtype=torch.float64,
 ) -> SurfaceParams:
     """land_mask로부터 알베도/열용량(스킨+서브스트레이트)/전도계수/증발효율
     필드를 구성한다. 해양 셀은 기존과 완전히 동일(c_ml 단일층, k_g=0으로
-    전도경로 자체가 비활성) — 2층 구조는 land_mask로만 게이팅된다."""
+    전도경로 자체가 비활성) — 2층 구조는 land_mask로만 게이팅된다.
+
+    Phase 0 교육노브 인자화(2026-08-06, climate-edu PLAN.md §2.2):
+    `land_albedo`(None -> 모듈상수 LAND_ALBEDO)·`mld_m`(해양 혼합층 깊이[m],
+    None -> OCEAN_MIXED_LAYER_DEPTH_M) — 기존 `ocean_albedo` kwarg 패턴 그대로.
+    None 기본값이면 종전 하드코딩 경로와 byte-identical(같은 float 소스)."""
     dev = land_mask.device
-    c_ocean = float(RHO_WATER) * float(CP_WATER) * float(OCEAN_MIXED_LAYER_DEPTH_M)
+    mld = float(OCEAN_MIXED_LAYER_DEPTH_M) if mld_m is None else float(mld_m)
+    alpha_land = float(LAND_ALBEDO) if land_albedo is None else float(land_albedo)
+    c_ocean = float(RHO_WATER) * float(CP_WATER) * mld
     c_skin = float(RHO_SOIL) * float(CP_SOIL) * float(LAND_SKIN_DEPTH_M)
     c_sub = float(RHO_SOIL) * float(CP_SOIL) * float(LAND_SUBSTRATE_DEPTH_M)
     l_cond = 0.5 * float(LAND_SUBSTRATE_DEPTH_M)  # 스킨<->서브스트레이트 중심간 거리(m5dev와 동일 기하)
@@ -392,7 +401,7 @@ def build_surface_params(
     )
     albedo = torch.where(
         land_mask,
-        torch.full_like(land_mask, float(LAND_ALBEDO), dtype=dtype),
+        torch.full_like(land_mask, alpha_land, dtype=dtype),
         torch.full_like(land_mask, float(ocean_albedo), dtype=dtype),
     )
     evap_beta = torch.where(
